@@ -131,6 +131,31 @@ server.registerTool('create_post', {
   return { content: [{ type: 'text', text: `پست «${data.title.rendered}» با وضعیت ${data.status} ثبت شد.` }] };
 });
 
+server.registerTool('update_category_description', {
+  description: 'ویرایش توضیحات یک دسته‌بندی محصول (Product Category Description) در فروشگاه',
+  inputSchema: {
+    category_name: z.string().describe('نام دقیق یا بخشی از نام دسته‌بندی، مثلاً: موتور آسانسور'),
+    description: z.string().describe('متن جدید توضیحات دسته‌بندی')
+  }
+}, async ({ category_name, description }) => {
+  assertConfigured();
+  const searchRes = await fetch(`${SITE}/wp-json/wc/v3/products/categories?search=${encodeURIComponent(category_name)}&${wcAuth()}`);
+  if (!searchRes.ok) return { content: [{ type: 'text', text: `خطای سرور: ${searchRes.status}` }], isError: true };
+  const cats = await searchRes.json();
+  if (!cats || !cats.length) {
+    return { content: [{ type: 'text', text: `دسته‌بندی‌ای با نام «${category_name}» پیدا نشد.` }], isError: true };
+  }
+  const cat = cats[0];
+  const res = await fetch(`${SITE}/wp-json/wc/v3/products/categories/${cat.id}?${wcAuth()}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ description })
+  });
+  if (!res.ok) return { content: [{ type: 'text', text: `خطای سرور: ${res.status}` }], isError: true };
+  const data = await res.json();
+  return { content: [{ type: 'text', text: `توضیحات دسته‌بندی «${data.name}» با موفقیت به‌روزرسانی شد.` }] };
+});
+
 const app = express();
 app.use(express.json());
 
